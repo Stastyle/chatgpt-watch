@@ -60,6 +60,18 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
         haptics.tap()
         state = ActionState.Sending(action)
         val started = SystemClock.elapsedRealtime()
+        if (action == WebhookClient.ACTION_START && isDebounced()) {
+            // The phone refuses a second start while the first run is open; a double-press that
+            // registered twice must not even try. Report the run that is already going.
+            Log.i(TAG, "$action -> debounced (previous start < ${DEBOUNCE_MS / 1000} s ago)")
+            haptics.success()
+            state = ActionState.Done(action)
+            closeJob = lifecycleScope.launch {
+                delay(CLOSE_DELAY_MS)
+                finishAndRemoveTask()
+            }
+            return
+        }
         call = WebhookClient.send(action, object : WebhookClient.Listener {
             override fun onSent() {
                 runOnUiThread {
@@ -87,6 +99,16 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
         })
     }
 
+    /** True when a start left this watch less than [DEBOUNCE_MS] ago; records this one otherwise. */
+    private fun isDebounced(): Boolean {
+        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val last = prefs.getLong(KEY_LAST_START, 0L)
+        if (now - last in 0 until DEBOUNCE_MS) return true
+        prefs.edit().putLong(KEY_LAST_START, now).apply()
+        return false
+    }
+
     private fun describe(result: WebhookResult): String = when (result) {
         is WebhookResult.Rejected -> getString(R.string.error_rejected, result.code)
         is WebhookResult.Unreachable -> getString(R.string.error_unreachable, result.cause.javaClass.simpleName)
@@ -104,6 +126,9 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
     private companion object {
         const val TAG = "ChatGptWatch"
         const val CLOSE_DELAY_MS = 1_500L
+        const val DEBOUNCE_MS = 5_000L
+        const val PREFS = "chatgpt_watch"
+        const val KEY_LAST_START = "last_start_ms"
     }
 }
 
