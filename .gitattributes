@@ -1,0 +1,9 @@
+# Normalise line endings: LF in the repository, native on checkout except where Windows needs CRLF.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+gradlew text eol=lf
+
+*.png binary
+*.jar binary
+*.jks binary
