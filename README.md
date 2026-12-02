@@ -26,11 +26,14 @@ Home double-press ─▶ ChatGPT Watch ─▶ HTTPS POST {"action":"start"} ─�
 
 1. **Open** (launcher entry "ChatGPT מהשעון", meant for the Home double-press): a short haptic
    click, the screen says "מחבר ל-ChatGPT…", and `{"action":"start"}` is POSTed to the webhook
-   (`Content-Type: application/json`, 5-second budget for the whole call).
-2. **2xx**: two haptic ticks, a check mark with "ChatGPT מקשיב", and the activity finishes itself
-   after 1.5 s. Nothing stays running.
-3. **Anything else**: one long buzz, the reason in Hebrew ("הטלפון לא ענה תוך 5 שניות",
-   "הטלפון החזיר שגיאה 404", "לא הוגדר webhook בבנייה") and a "נסה שוב" chip.
+   (`Content-Type: application/json`; 5 s to reach the phone, up to 30 s for the answer).
+2. **Request sent** (the phone is now running the automation): two haptic ticks, a check mark with
+   "ChatGPT מקשיב", and the activity finishes itself after 1.5 s. The relay's answer arrives only
+   when the automation has finished (~12 s measured), so the screen does not wait for it; the
+   answer is logged under the `ChatGptWatch` logcat tag.
+3. **A quick refusal or a transport failure**: one long buzz, the reason in Hebrew
+   ("הטלפון החזיר שגיאה 409", "אין חיבור לטלפון (UnknownHostException)", "לא הוגדר webhook בבנייה")
+   and a "נסה שוב" chip.
 4. **Stop**: the second launcher entry "סיום ChatGPT", or a long press anywhere on the screen,
    posts `{"action":"stop"}`.
 
