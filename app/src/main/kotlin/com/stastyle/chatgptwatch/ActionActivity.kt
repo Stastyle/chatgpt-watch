@@ -51,27 +51,49 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
             }
         }
         // Only the first creation fires the action; a recreated activity must not post twice.
-        if (savedInstanceState == null) send(initialAction)
+        if (savedInstanceState == null) send(resolve(initialAction))
     }
+
+    /**
+     * The one launcher entry is a toggle: a press while a session started by this watch is open
+     * (less than [SESSION_MS] ago and not stopped since) sends `stop`; otherwise `start`. A second
+     * press within [DEBOUNCE_MS] of a start is a double-press that registered twice: the phone
+     * refuses it as a loop, so it is not sent at all. `stop` is always `stop`.
+     */
+    private fun resolve(action: String): String {
+        if (action != WebhookClient.ACTION_START) return action
+        val since = System.currentTimeMillis() - session.getLong(KEY_LAST_START, 0L)
+        return when {
+            since in 0 until DEBOUNCE_MS -> ACTION_DEBOUNCED
+            since in DEBOUNCE_MS until SESSION_MS && session.getBoolean(KEY_ACTIVE, false) -> WebhookClient.ACTION_STOP
+            else -> WebhookClient.ACTION_START
+        }
+    }
+
+    private val session get() = getSharedPreferences(PREFS, MODE_PRIVATE)
 
     private fun send(action: String) {
         call?.cancel()
         closeJob?.cancel()
         haptics.tap()
-        state = ActionState.Sending(action)
-        val started = SystemClock.elapsedRealtime()
-        if (action == WebhookClient.ACTION_START && isDebounced()) {
-            // The phone refuses a second start while the first run is open; a double-press that
-            // registered twice must not even try. Report the run that is already going.
-            Log.i(TAG, "$action -> debounced (previous start < ${DEBOUNCE_MS / 1000} s ago)")
+        if (action == ACTION_DEBOUNCED) {
+            Log.i(TAG, "start -> debounced (previous start < ${DEBOUNCE_MS / 1000} s ago)")
             haptics.success()
-            state = ActionState.Done(action)
+            state = ActionState.Done(WebhookClient.ACTION_START)
             closeJob = lifecycleScope.launch {
                 delay(CLOSE_DELAY_MS)
                 finishAndRemoveTask()
             }
             return
         }
+        state = ActionState.Sending(action)
+        val started = SystemClock.elapsedRealtime()
+        // Session state is written when the request is attempted, not when it is answered: the
+        // next press has to know what this one meant even if the relay never answers.
+        session.edit().apply {
+            if (action == WebhookClient.ACTION_START) putLong(KEY_LAST_START, System.currentTimeMillis())
+            putBoolean(KEY_ACTIVE, action == WebhookClient.ACTION_START)
+        }.apply()
         call = WebhookClient.send(action, object : WebhookClient.Listener {
             override fun onSent() {
                 runOnUiThread {
@@ -99,16 +121,6 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
         })
     }
 
-    /** True when a start left this watch less than [DEBOUNCE_MS] ago; records this one otherwise. */
-    private fun isDebounced(): Boolean {
-        val prefs = getSharedPreferences(PREFS, MODE_PRIVATE)
-        val now = System.currentTimeMillis()
-        val last = prefs.getLong(KEY_LAST_START, 0L)
-        if (now - last in 0 until DEBOUNCE_MS) return true
-        prefs.edit().putLong(KEY_LAST_START, now).apply()
-        return false
-    }
-
     private fun describe(result: WebhookResult): String = when (result) {
         is WebhookResult.Rejected -> getString(R.string.error_rejected, result.code)
         is WebhookResult.Unreachable -> getString(R.string.error_unreachable, result.cause.javaClass.simpleName)
@@ -127,12 +139,15 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
         const val TAG = "ChatGptWatch"
         const val CLOSE_DELAY_MS = 1_500L
         const val DEBOUNCE_MS = 5_000L
+        const val SESSION_MS = 5 * 60_000L
+        const val ACTION_DEBOUNCED = "debounced"
         const val PREFS = "chatgpt_watch"
         const val KEY_LAST_START = "last_start_ms"
+        const val KEY_ACTIVE = "session_active"
     }
 }
 
-/** Launcher entry "ChatGPT מהשעון": posts `start`. Map this one to the Home double-press. */
+/** Launcher entry "ChatGPT מהשעון": toggles `start` / `stop` (see [resolve]). Map it to the Home double-press. */
 class StartActivity : ActionActivity(WebhookClient.ACTION_START)
 
 /** Launcher entry "סיום ChatGPT": posts `stop`. */

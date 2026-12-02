@@ -34,8 +34,12 @@ Home double-press ─▶ ChatGPT Watch ─▶ HTTPS POST {"action":"start"} ─�
 3. **A quick refusal or a transport failure**: one long buzz, the reason in Hebrew
    ("הטלפון החזיר שגיאה 409", "אין חיבור לטלפון (UnknownHostException)", "לא הוגדר webhook בבנייה")
    and a "נסה שוב" chip.
-4. **Stop**: the second launcher entry "סיום ChatGPT", or a long press anywhere on the screen,
-   posts `{"action":"stop"}`.
+4. **Toggle**: the main entry remembers its session. A press while a session it started is open
+   (less than 5 min ago, not stopped since) posts `{"action":"stop"}`; after that, or after 5 min,
+   the next press is `start` again. A second press within 5 s of a start is a double-press that
+   registered twice and is not sent (the phone would refuse it as a loop).
+5. **Stop**: the second launcher entry "סיום ChatGPT", or a long press anywhere on the screen,
+   always posts `{"action":"stop"}`.
 
 No `Application` class, no service, no receiver, no WorkManager: the app consumes nothing while it
 is closed. Permissions: `INTERNET`, `VIBRATE`.
