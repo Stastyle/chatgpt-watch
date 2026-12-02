@@ -11,7 +11,7 @@
     <string name="status_failed">לא הצלחתי להתחבר</string>
     <string name="status_stop_failed">הסיום לא הצליח</string>
 
-    <string name="error_unreachable">הטלפון לא ענה תוך 5 שניות</string>
+    <string name="error_unreachable">אין חיבור לטלפון (%1$s)</string>
     <string name="error_rejected">הטלפון החזיר שגיאה %1$d</string>
     <string name="error_not_configured">לא הוגדר webhook בבנייה</string>
 

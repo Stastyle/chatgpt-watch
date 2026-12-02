@@ -1,6 +1,8 @@
 package com.stastyle.chatgptwatch
 
 import android.os.Bundle
+import android.os.SystemClock
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
@@ -51,7 +53,11 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
         haptics.tap()
         state = ActionState.Sending(action)
         job = lifecycleScope.launch {
-            when (val result = WebhookClient.send(action)) {
+            val started = SystemClock.elapsedRealtime()
+            val result = WebhookClient.send(action)
+            // Diagnostics for `adb logcat -s ChatGptWatch`; never the URL or its token.
+            Log.i(TAG, "$action -> ${summarize(result)} in ${SystemClock.elapsedRealtime() - started} ms")
+            when (result) {
                 WebhookResult.Ok -> {
                     haptics.success()
                     state = ActionState.Done(action)
@@ -68,12 +74,20 @@ abstract class ActionActivity(private val initialAction: String) : ComponentActi
 
     private fun describe(result: WebhookResult): String = when (result) {
         is WebhookResult.Rejected -> getString(R.string.error_rejected, result.code)
-        is WebhookResult.Unreachable -> getString(R.string.error_unreachable)
+        is WebhookResult.Unreachable -> getString(R.string.error_unreachable, result.cause.javaClass.simpleName)
         WebhookResult.NotConfigured -> getString(R.string.error_not_configured)
         WebhookResult.Ok -> ""
     }
 
+    private fun summarize(result: WebhookResult): String = when (result) {
+        WebhookResult.Ok -> "ok"
+        is WebhookResult.Rejected -> "rejected, http ${result.code}"
+        is WebhookResult.Unreachable -> "unreachable, ${result.cause.javaClass.simpleName}: ${result.cause.message}"
+        WebhookResult.NotConfigured -> "not configured"
+    }
+
     private companion object {
+        const val TAG = "ChatGptWatch"
         const val CLOSE_DELAY_MS = 1_500L
     }
 }
