@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Default (Hebrew) UI strings. English fallback lives in values-en/strings.xml. -->
+<!-- The only UI language is Hebrew, whatever the watch locale is (the watch itself runs en-GB). -->
 <resources>
     <string name="app_name">ChatGPT מהשעון</string>
     <string name="stop_label">סיום ChatGPT</string>

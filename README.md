@@ -19,7 +19,7 @@ Home double-press ─▶ ChatGPT Watch ─▶ HTTPS POST {"action":"start"} ─�
 | Package | `com.stastyle.chatgptwatch` |
 | Target | Wear OS 5/6 (API 34/35), minSdk 30, standalone (no companion app) |
 | Stack | Kotlin, Compose for Wear OS, OkHttp |
-| UI | Hebrew, forced RTL; English fallback in `values-en` |
+| UI | Hebrew only, forced RTL (no English resources: the watch runs en-GB and must still show Hebrew) |
 | Version | see `version.properties` and [RELEASE_NOTES.md](RELEASE_NOTES.md) |
 
 ## What it does
