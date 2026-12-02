@@ -1,0 +1,85 @@
+package com.stastyle.chatgptwatch
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.lifecycleScope
+import com.stastyle.chatgptwatch.ui.ActionScreen
+import com.stastyle.chatgptwatch.ui.ActionState
+import com.stastyle.chatgptwatch.ui.ChatGptWatchTheme
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+/**
+ * The whole app: open, buzz, post one action to the webhook, show the outcome, close.
+ *
+ * - 2xx: two ticks, "ChatGPT מקשיב", and the activity finishes itself after [CLOSE_DELAY_MS].
+ * - Anything else: one long buzz, the reason in Hebrew and a "נסה שוב" chip.
+ * - A long press anywhere posts `stop` (the same thing [StopActivity] does from the launcher).
+ *
+ * State lives in the activity on purpose: there is nothing to survive, and a ViewModel would be
+ * more code than the app.
+ */
+abstract class ActionActivity(private val initialAction: String) : ComponentActivity() {
+
+    private lateinit var haptics: Haptics
+    private var state by mutableStateOf<ActionState>(ActionState.Sending(initialAction))
+    private var job: Job? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        haptics = Haptics(this)
+        setContent {
+            ChatGptWatchTheme {
+                ActionScreen(
+                    state = state,
+                    onRetry = { send(state.action) },
+                    onLongPress = { send(WebhookClient.ACTION_STOP) },
+                )
+            }
+        }
+        // Only the first creation fires the action; a recreated activity must not post twice.
+        if (savedInstanceState == null) send(initialAction)
+    }
+
+    private fun send(action: String) {
+        job?.cancel()
+        haptics.tap()
+        state = ActionState.Sending(action)
+        job = lifecycleScope.launch {
+            when (val result = WebhookClient.send(action)) {
+                WebhookResult.Ok -> {
+                    haptics.success()
+                    state = ActionState.Done(action)
+                    delay(CLOSE_DELAY_MS)
+                    finishAndRemoveTask()
+                }
+                else -> {
+                    haptics.failure()
+                    state = ActionState.Failed(action, describe(result))
+                }
+            }
+        }
+    }
+
+    private fun describe(result: WebhookResult): String = when (result) {
+        is WebhookResult.Rejected -> getString(R.string.error_rejected, result.code)
+        is WebhookResult.Unreachable -> getString(R.string.error_unreachable)
+        WebhookResult.NotConfigured -> getString(R.string.error_not_configured)
+        WebhookResult.Ok -> ""
+    }
+
+    private companion object {
+        const val CLOSE_DELAY_MS = 1_500L
+    }
+}
+
+/** Launcher entry "ChatGPT מהשעון": posts `start`. Map this one to the Home double-press. */
+class StartActivity : ActionActivity(WebhookClient.ACTION_START)
+
+/** Launcher entry "סיום ChatGPT": posts `stop`. */
+class StopActivity : ActionActivity(WebhookClient.ACTION_STOP)

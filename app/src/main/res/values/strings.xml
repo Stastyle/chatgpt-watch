@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Default (Hebrew) UI strings. English fallback lives in values-en/strings.xml. -->
+<resources>
+    <string name="app_name">ChatGPT מהשעון</string>
+    <string name="stop_label">סיום ChatGPT</string>
+
+    <string name="status_connecting">מחבר ל-ChatGPT…</string>
+    <string name="status_listening">ChatGPT מקשיב</string>
+    <string name="status_stopping">מסיים…</string>
+    <string name="status_stopped">ChatGPT הופסק</string>
+    <string name="status_failed">לא הצלחתי להתחבר</string>
+    <string name="status_stop_failed">הסיום לא הצליח</string>
+
+    <string name="error_unreachable">הטלפון לא ענה תוך 5 שניות</string>
+    <string name="error_rejected">הטלפון החזיר שגיאה %1$d</string>
+    <string name="error_not_configured">לא הוגדר webhook בבנייה</string>
+
+    <string name="action_retry">נסה שוב</string>
+    <string name="hint_long_press_stop">לחיצה ארוכה: סיום</string>
+</resources>
